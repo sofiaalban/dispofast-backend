@@ -4,6 +4,7 @@ import com.dispocol.dispofast.modules.pricelist.domain.PriceListItem;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PriceListItemRepository extends JpaRepository<PriceListItem, UUID> {
@@ -13,6 +14,8 @@ public interface PriceListItemRepository extends JpaRepository<PriceListItem, UU
 
   Optional<PriceListItem> findByPriceList_IdAndProduct_Id(UUID priceListId, UUID productId);
 
+  // Trae producto y categoría en la misma consulta para no hacer una consulta extra por fila.
+  @EntityGraph(attributePaths = {"priceList", "product", "product.category"})
   List<PriceListItem> findByPriceList_Id(UUID priceListId);
 
   void deleteByPriceList_Id(UUID priceListId);

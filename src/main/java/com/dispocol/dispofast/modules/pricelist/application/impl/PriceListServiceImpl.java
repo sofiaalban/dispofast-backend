@@ -2,6 +2,7 @@ package com.dispocol.dispofast.modules.pricelist.application.impl;
 
 import com.dispocol.dispofast.modules.inventory.domain.Product;
 import com.dispocol.dispofast.modules.inventory.infra.persistence.InventoryStockRepository;
+import com.dispocol.dispofast.modules.inventory.infra.persistence.InventoryStockRepository.ProductAvailability;
 import com.dispocol.dispofast.modules.inventory.infra.persistence.ProductRepository;
 import com.dispocol.dispofast.modules.pricelist.api.dtos.CreatePriceListRequestDTO;
 import com.dispocol.dispofast.modules.pricelist.api.dtos.PriceListItemDTO;
@@ -62,22 +63,19 @@ public class PriceListServiceImpl implements PriceListService {
 
   @Override
   public List<PriceListItemDTO> getItemsByPriceList(UUID priceListId) {
+    Map<UUID, Integer> availableByProductId = getAvailableByProductId();
+
     return priceListItemRepository.findByPriceList_Id(priceListId).stream()
         .map(
             item -> {
               UUID productId = item.getProduct().getId();
-              Integer available =
-                  inventoryStockRepository
-                      .findByProduct_Id(productId)
-                      .map(stock -> stock.getQuantityAvailable())
-                      .orElse(null);
               return new PriceListItemDTO(
                   productId,
                   item.getProduct().getSku(),
                   item.getProduct().getName(),
                   item.getProduct().isTaxFree(),
                   item.getUnitPrice(),
-                  available);
+                  availableByProductId.get(productId));
             })
         .toList();
   }
@@ -204,23 +202,26 @@ public class PriceListServiceImpl implements PriceListService {
             .collect(
                 Collectors.toMap(item -> item.getProduct().getId(), PriceListItem::getUnitPrice));
 
+    Map<UUID, Integer> availableByProductId = getAvailableByProductId();
+
     return productRepository.findAll().stream()
         .map(
-            product -> {
-              Integer available =
-                  inventoryStockRepository
-                      .findByProduct_Id(product.getId())
-                      .map(stock -> stock.getQuantityAvailable())
-                      .orElse(null);
-              return new PriceListItemDTO(
-                  product.getId(),
-                  product.getSku(),
-                  product.getName(),
-                  product.isTaxFree(),
-                  priceByProductId.get(product.getId()),
-                  available);
-            })
+            product ->
+                new PriceListItemDTO(
+                    product.getId(),
+                    product.getSku(),
+                    product.getName(),
+                    product.isTaxFree(),
+                    priceByProductId.get(product.getId()),
+                    availableByProductId.get(product.getId())))
         .toList();
+  }
+
+  private Map<UUID, Integer> getAvailableByProductId() {
+    return inventoryStockRepository.findAllAvailability().stream()
+        .collect(
+            Collectors.toMap(
+                ProductAvailability::getProductId, ProductAvailability::getQuantityAvailable));
   }
 
   private String getCellStringValue(Cell cell) {
